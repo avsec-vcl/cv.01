@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional Online CV Builder</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- html2pdf for PDF Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Styles */
+        :root {
+            --cv-accent: #7f1d1d; /* Merah Maroon sesuai contoh */
+            --cv-text: #333333;
+            --cv-bg: #ffffff;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        /* CV Document Fixed Size for A4 Ratio (794px x 1123px at 96 DPI) */
+        #cv-document {
+            width: 794px;
+            height: 1123px;
+            background-color: var(--cv-bg);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            transform-origin: top center;
+            overflow: hidden;
+            position: relative;
+            flex-shrink: 0;
+            color: var(--cv-text);
+            font-size: 14px; 
+            line-height: 1.5;
+        }
+
+        /* CV Specific Styling */
+        .cv-text-accent { color: var(--cv-accent); }
+        .cv-border-accent { border-color: var(--cv-accent); }
+        .cv-bg-accent { background-color: var(--cv-accent); color: white; }
+
+        /* Drag and Drop area */
+        .drop-zone {
+            border: 2px dashed #cbd5e1;
+            transition: all 0.3s ease;
+        }
+        .drop-zone.dragover {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        .dark .drop-zone { border-color: #475569; }
+        .dark .drop-zone.dragover { border-color: #60a5fa; background-color: #1e293b; }
+
+        /* Scrollbar styling for form */
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 10px; }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #475569; }
+
+        @media print {
+            body * { visibility: hidden; }
+            #cv-document, #cv-document * { visibility: visible; }
+            #cv-document {
+                position: absolute;
+                left: 0;
+                top: 0;
+                transform: scale(1) !important;
+                box-shadow: none;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 dark:bg-gray-900 dark:text-gray-100 h-screen flex flex-col overflow-hidden">
+
+    <!-- Navbar -->
+    <header class="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700 z-10 flex-shrink-0">
+        <div class="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded bg-red-800 text-white flex items-center justify-center font-bold text-xl">
+                    <i class="fa-solid fa-file-invoice"></i>
+                </div>
+                <h1 class="text-xl font-bold tracking-tight text-gray-900 dark:text-white">CV Builder <span class="text-red-800">Pro</span></h1>
+            </div>
+            
+            <div class="flex items-center space-x-4">
+                <button id="themeToggle" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-600 dark:text-gray-300" title="Toggle Dark/Light Mode">
+                    <i class="fa-solid fa-moon text-lg" id="themeIcon"></i>
+                </button>
+                <button onclick="downloadPDF()" class="bg-red-800 hover:bg-red-900 text-white px-4 py-2 rounded-lg font-medium shadow-sm transition-all flex items-center gap-2">
+                    <i class="fa-solid fa-download"></i> <span class="hidden sm:inline">Download CV (PDF)</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Layout -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+        
+        <!-- Left Panel: Input Form -->
+        <section class="w-full lg:w-[450px] xl:w-[500px] bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col h-full z-10 shadow-[4px_0_24px_rgba(0,0,0,0.02)]">
+            <div class="p-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 flex justify-between items-center">
+                <h2 class="font-semibold text-gray-700 dark:text-gray-200"><i class="fa-solid fa-pen-to-square mr-2"></i>Edit Informasi</h2>
+                
+                <!-- Color Picker -->
+                <div class="flex items-center gap-2">
+                    <label class="text-xs text-gray-500 dark:text-gray-400 font-medium">Warna Panel:</label>
+                    <input type="color" id="accentColor" value="#7f1d1d" class="w-8 h-8 rounded cursor-pointer border-0 p-0 bg-transparent">
+                </div>
+            </div>
+
+            <!-- Scrollable Form Area -->
+            <div class="flex-1 overflow-y-auto p-5 custom-scrollbar space-y-8">
+                
+                <!-- Photo Upload -->
+                <div>
+                    <h3 class="text-sm font-bold text-gray-900 dark:text-gray-100 mb-3 uppercase tracking-wider">Foto Profil</h3>
+                    <div id="dropZone" class="drop-zone rounded-xl p-6 flex flex-col items-center justify-center text-center cursor-pointer bg-gray-50 dark:bg-gray-800/50">
+                        <i class="fa-solid fa-cloud-arrow-up text-3xl text-gray-400 mb-2"></i>
+                        <p class="text-sm text-gray-600 dark:text-gray-300 font-medium">Tarik & Lepas foto ke sini</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">atau klik untuk memilih file</p>
+                        <input type="file" id="photoInput" class="hidden" accept="image/png, image/jpeg, image/jpg">
+                    </div>
+                </div>
+
+                <!-- Personal Info -->
+                <div>
+                    <h3 class="text-sm font-bold text-gray-900 dark:text-gray-100 mb-3 uppercase tracking-wider">Identitas Utama</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Nama Lengkap</label>
+                            <input type="text" id="inp-name" value="VIVIN KUSUMA WARDANI" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm focus:ring-2 focus:ring-red-800 focus:border-red-800 outline-none transition-all dark:text-white" onkeyup="updateField('name', this.value)">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Jabatan / Profesi</label>
+                            <input type="text" id="inp-title" value="AVSEC JUNIOR" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm focus:ring-2 focus:ring-red-800 focus:border-red-800 outline-none transition-all dark:text-white" onkeyup="updateField('title', this.value)">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Tentang Saya</label>
+                            <textarea id="inp-summary" rows="4" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm focus:ring-2 focus:ring-red-800 focus:border-red-800 outline-none transition-all dark:text-white resize-none" onkeyup="updateField('summary', this.value)">Saya merupakan seorang profesional dalam bidang pemeriksaan keamanan dengan menggunakan peralatan HHMD dan X-Ray, dan telah berpengalaman lebih dari 13 tahun dalam pengamatan peralatan x-ray dan HHMD. memiliki jiwa yang mampu bekerja dalam tim.</textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Data Diri -->
+                <div>
+                    <h3 class="text-sm font-bold text-gray-900 dark:text-gray-100 mb-3 uppercase tracking-wider">Data Diri</h3>
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="col-span-2">
+                                <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Lahir (Tempat, Tanggal)</label>
+                                <input type="text" id="inp-birth" value="Sidoarjo, 14 Desember 1992" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm focus:ring-2 focus:ring-red-800 focus:border-red-800 outline-none transition-all dark:text-white" onkeyup="updateField('birth', this.value)">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Agama</label>
+                                <input type="text" id="inp-religion" value="Islam" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm focus:ring-2 focus:ring-red-800 focus:border-red-800 outline-none transition-all dark:text-white" onkeyup="updateField('religion', this.value)">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Jenis Kelamin</label>
+                                <input type="text" id="inp-gender" value="Perempuan" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm focus:ring-2 focus:ring-red-800 focus:border-red-800 outline-none transition-all dark:text-white" onkeyup="updateField('gender', this.value)">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Status</label>
+                                <input type="text" id="inp-status" value="Menikah" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm focus:ring-2 focus:ring-red-800 focus:border-red-800 outline-none transition-all dark:text-white" onkeyup="updateField('status', this.value)">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Contact Info -->
+                <div>
+                    <h3 class="text-sm font-bold text-gray-900 dark:text-gray-100 mb-3 uppercase tracking-wider">Kontak</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Telepon</label>
+                            <input type="text" id="inp-phone" value="+62 822-4469-2051" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm focus:ring-2 focus:ring-red-800 focus:border-red-800 outline-none transition-all dark:text-white" onkeyup="updateField('phone', this.value)">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
+                            <input type="email" id="inp-email" value="vivinabsec@gmail.com" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm focus:ring-2 focus:ring-red-800 focus:border-red-800 outline-none transition-all dark:text-white" onkeyup="updateField('email', this.value)">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Lokasi</label>
+                            <input type="text" id="inp-location" value="Urangagung RT.10 RW.04, Kab. Sidoarjo" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm focus:ring-2 focus:ring-red-800 focus:border-red-800 outline-none transition-all dark:text-white" onkeyup="updateField('location', this.value)">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Education -->
+                <div>
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="text-sm font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">Pendidikan</h3>
+                        <button onclick="addEducation()" class="text-xs bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300 px-2 py-1 rounded hover:bg-red-200 dark:hover:bg-red-800 transition"><i class="fa-solid fa-plus mr-1"></i>Tambah</button>
+                    </div>
+                    <div id="education-inputs" class="space-y-4">
+                        <!-- Dynamic Education Inputs go here -->
+                    </div>
+                </div>
+
+                <!-- Work Experience -->
+                <div>
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="text-sm font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">Pengalaman Kerja</h3>
+                        <button onclick="addExperience()" class="text-xs bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300 px-2 py-1 rounded hover:bg-red-200 dark:hover:bg-red-800 transition"><i class="fa-solid fa-plus mr-1"></i>Tambah</button>
+                    </div>
+                    <div id="experience-inputs" class="space-y-4">
+                        <!-- Dynamic Experience Inputs go here -->
+                    </div>
+                </div>
+
+                <!-- Certificate -->
+                <div>
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="text-sm font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">Sertifikat</h3>
+                        <button onclick="addCertificate()" class="text-xs bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300 px-2 py-1 rounded hover:bg-red-200 dark:hover:bg-red-800 transition"><i class="fa-solid fa-plus mr-1"></i>Tambah</button>
+                    </div>
+                    <div id="certificate-inputs" class="space-y-4">
+                        <!-- Dynamic Certificate Inputs go here -->
+                    </div>
+                </div>
+
+                <!-- Skills -->
+                <div>
+                    <h3 class="text-sm font-bold text-gray-900 dark:text-gray-100 mb-3 uppercase tracking-wider">Kemampuan (Skills)</h3>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Pisahkan dengan koma</label>
+                        <textarea rows="3" id="inp-skills" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm focus:ring-2 focus:ring-red-800 focus:border-red-800 outline-none transition-all dark:text-white resize-none" onkeyup="updateSkills(this.value)">Aktif berbahasa Indonesia dan Bahasa Jawa, Penanggulangan keadaan darurat dan keamanan, Pengendalian orang dan barang</textarea>
+                    </div>
+                </div>
+
+                <div class="pb-8"></div>
+            </div>
+        </section>
+
+        <!-- Right Panel: Live Preview -->
+        <section class="flex-1 bg-gray-200 dark:bg-gray-900 overflow-auto flex justify-center p-4 lg:p-8 relative" id="preview-container">
+            <!-- CV Document Wrapper for scaling -->
+            <div id="cv-wrapper" class="flex items-start justify-center origin-top transition-transform duration-100">
+                
+                <!-- THE CV DOCUMENT (A4 Format) -->
+                <div id="cv-document" class="bg-white flex flex-row shadow-xl">
+                    
+                    <!-- LEFT COLUMN (Red Background) -->
+                    <div class="w-[38%] cv-bg-accent p-8 text-white flex flex-col relative z-0 border-r border-white/20">
+                        <!-- Photo -->
+                        <div class="w-44 h-44 mx-auto rounded-full border-[6px] border-[#991b1b] overflow-hidden mb-6 bg-blue-600 shadow-lg">
+                            <img id="cv-photo" src="https://ui-avatars.com/api/?name=Vivin+Kusuma&background=2563eb&color=fff&size=300" alt="Profile Photo" class="w-full h-full object-cover">
+                        </div>
+                        
+                        <!-- Name & Title -->
+                        <div class="text-center mb-10">
+                            <h1 id="cv-name" class="text-[26px] font-bold uppercase mb-1 leading-tight tracking-wider" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">VIVIN KUSUMA WARDANI</h1>
+                            <h2 id="cv-title" class="text-base font-semibold tracking-widest text-white/90">AVSEC JUNIOR</h2>
+                        </div>
+
+                        <!-- Data Diri Section -->
+                        <div class="mb-8">
+                            <h3 class="text-lg font-bold border-b-2 border-white/40 pb-1 mb-4 uppercase tracking-widest text-white/90">DATA DIRI</h3>
+                            <div class="space-y-4 text-[13px]">
+                                <div>
+                                    <p class="text-[11px] text-white/70 font-semibold mb-0.5 uppercase tracking-wider">Lahir</p>
+                                    <p id="cv-birth" class="font-medium">Sidoarjo, 14 Desember 1992</p>
+                                </div>
+                                <div>
+                                    <p class="text-[11px] text-white/70 font-semibold mb-0.5 uppercase tracking-wider">Agama</p>
+                                    <p id="cv-religion" class="font-medium">Islam</p>
+                                </div>
+                                <div>
+                                    <p class="text-[11px] text-white/70 font-semibold mb-0.5 uppercase tracking-wider">Jenis Kelamin</p>
+                                    <p id="cv-gender" class="font-medium">Perempuan</p>
+                                </div>
+                                <div>
+                                    <p class="text-[11px] text-white/70 font-semibold mb-0.5 uppercase tracking-wider">Status</p>
+                                    <p id="cv-status" class="font-medium">Menikah</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Contact Section -->
+                        <div>
+                            <h3 class="text-lg font-bold border-b-2 border-white/40 pb-1 mb-4 uppercase tracking-widest text-white/90">KONTAK</h3>
+                            <div class="space-y-4 text-[13px]">
+                                <div class="flex items-center gap-3">
+                                    <i class="fa-solid fa-phone text-white/70"></i>
+                                    <span id="cv-phone" class="font-medium">+62 822-4469-2051</span>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <i class="fa-solid fa-envelope text-white/70"></i>
+                                    <span id="cv-email" class="break-all font-medium">vivinabsec@gmail.com</span>
+                                </div>
+                                <div class="flex items-start gap-3">
+                                    <i class="fa-solid fa-location-dot text-white/70 mt-1"></i>
+                                    <span id="cv-location" class="font-medium leading-relaxed">Urangagung RT.10<br>RW.04, Kab. Sidoarjo</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT COLUMN (White Background) -->
+                    <div class="w-[62%] bg-white p-10 flex flex-col gap-7 text-gray-800">
+                        
+                        <!-- Tentang Saya -->
+                        <div>
+                            <h3 class="text-xl font-bold text-gray-900 border-b-2 border-gray-800 pb-1 mb-3 uppercase inline-block">TENTANG SAYA</h3>
+                            <p id="cv-summary" class="text-[13px] text-justify leading-[1.8] text-gray-700 font-medium">
+                                Saya merupakan seorang profesional dalam bidang pemeriksaan keamanan dengan menggunakan peralatan HHMD dan X-Ray, dan telah berpengalaman lebih dari 13 tahun dalam pengamatan peralatan x-ray dan HHMD. memiliki jiwa yang mampu bekerja dalam tim.
+                            </p>
+                        </div>
+
+                        <!-- Pendidikan -->
+                        <div>
+                            <h3 class="text-xl font-bold text-gray-900 border-b-2 border-gray-800 pb-1 mb-4 uppercase inline-block">PENDIDIKAN</h3>
+                            <div id="cv-education-list" class="space-y-2">
+                                <!-- Education injected here -->
+                            </div>
+                        </div>
+
+                        <!-- Pengalaman Kerja -->
+                        <div>
+                            <h3 class="text-xl font-bold text-gray-900 border-b-2 border-gray-800 pb-1 mb-4 uppercase inline-block">PENGALAMAN KERJA</h3>
+                            <div id="cv-experience-list" class="space-y-5">
+                                <!-- Experience injected here -->
+                            </div>
+                        </div>
+
+                        <!-- Sertifikat -->
+                        <div>
+                            <h3 class="text-xl font-bold text-gray-900 border-b-2 border-gray-800 pb-1 mb-4 uppercase inline-block">SERTIFIKAT</h3>
+                            <div id="cv-certificate-list" class="space-y-3">
+                                <!-- Certificates injected here -->
+                            </div>
+                        </div>
+
+                        <!-- Kemampuan -->
+                        <div>
+                            <h3 class="text-xl font-bold text-gray-900 border-b-2 border-gray-800 pb-1 mb-3 uppercase inline-block">KEMAMPUAN</h3>
+                            <ul id="cv-skills" class="list-disc pl-5 space-y-1.5 text-[13px] text-gray-700 font-medium leading-[1.6]">
+                                <!-- Skills injected here -->
+                            </ul>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Scripts -->
+    <script>
+        // --- Core Application State & Initial Data ---
+        let experienceCount = 0;
+        let educationCount = 0;
+        let certificateCount = 0;
+
+        // Data initial Vivin
+        const initialEducation = [
+            { school: "SMA Senopati", period: "2007-2010" },
+            { school: "SMP Negeri 2 Sedati", period: "2004-2007" },
+            { school: "SD Cemandi", period: "1998-2004" }
+        ];
+
+        const initialExperience = [
+            {
+                company: "PT ANGKASA PURA SUPPORT",
+                role: "Aviation Security",
+                desc: "Tugas sebagai pelaksana berlisensi Junior dari tahun 2013 sampai sekarang, serta memiliki kecakapan dalam menggunakan alat pendukung pemeriksaan seperti HHMD, X-Ray dan alat pendukung lainnya."
+            }
+        ];
+
+        const initialCertificates = [
+            { name: "Sertifikat Kecakapan Personel Pengamanan Penerbangan", issuer: "Direktorat Jenderal Perhubungan Udara", period: "2021" },
+            { name: "D.A.T.C (DAS AVIATION TRAINING CENTRE)", issuer: "", period: "2012" },
+            { name: "Recurren Aviation Security Guarding (Junior)", issuer: "JOGJA FLIGHT", period: "2018" }
+        ];
+
+        // --- Init Function ---
+        function init() {
+            // Render Initial Lists
+            updateSkills(document.getElementById('inp-skills').value);
+            initialEducation.forEach(edu => addEducation(edu));
+            initialExperience.forEach(exp => addExperience(exp));
+            initialCertificates.forEach(cert => addCertificate(cert));
+
+            // Setup Responsive Scaling for CV Preview
+            window.addEventListener('resize', scaleCVPreview);
+            setTimeout(scaleCVPreview, 100); 
+        }
+
+        // --- Real-time Text Update ---
+        function updateField(fieldId, value) {
+            const el = document.getElementById(cv-${fieldId});
+            if (el) {
+                if(fieldId === 'location') {
+                    // Add basic HTML break for long address representation if needed
+                    el.innerHTML = value.replace(', ', ',<br>').replace(' RW', '<br>RW');
+                } else {
+                    el.innerText = value || '';
+                }
+            }
+        }
+
+        function updateSkills(value) {
+            const container = document.getElementById('cv-skills');
+            container.innerHTML = '';
+            if(!value.trim()) return;
+
+            const skills = value.split(',').map(s => s.trim()).filter(s => s);
+            skills.forEach(skill => {
+                const li = document.createElement('li');
+                li.innerText = skill;
+                container.appendChild(li);
+            });
+        }
+
+        // --- Dynamic Lists (Education) ---
+        function addEducation(data = { school: '', period: '' }) {
+            const id = edu-${educationCount++};
+            
+            // 1. Add Input Form
+            const inputHTML = `
+                <div class="p-3 border border-gray-200 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700/50 relative group" id="form-${id}">
+                    <button onclick="removeSection('edu', '${id}')" class="absolute top-2 right-2 text-red-500 hover:text-red-700 opacity-0 group-hover:opacity-100 transition"><i class="fa-solid fa-trash"></i></button>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-medium text-gray-500 dark:text-gray-400">Instansi Pendidikan</label>
+                            <input type="text" value="${data.school}" class="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-xs focus:ring-1 focus:ring-red-800 outline-none dark:text-white" onkeyup="updateDynamic('cv-${id}-school', this.value)" placeholder="Nama Sekolah/Univ">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-medium text-gray-500 dark:text-gray-400">Tahun/Periode</label>
+                            <input type="text" value="${data.period}" class="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-xs focus:ring-1 focus:ring-red-800 outline-none dark:text-white" onkeyup="updateDynamic('cv-${id}-period', this.value)" placeholder="2000-2004">
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('education-inputs').insertAdjacentHTML('beforeend', inputHTML);
+
+            // 2. Add to CV Preview
+            const cvHTML = `
+                <div class="flex justify-between items-start text-[13px]" id="cv-${id}">
+                    <div class="font-bold w-[75%] pr-4 leading-tight" id="cv-${id}-school">${data.school || 'Instansi Pendidikan'}</div>
+                    <div class="text-gray-700 font-semibold w-[25%] text-right" id="cv-${id}-period">${data.period || 'Tahun'}</div>
+                </div>
+            `;
+            document.getElementById('cv-education-list').insertAdjacentHTML('beforeend', cvHTML);
+        }
+
+        // --- Dynamic Lists (Experience) ---
+        function addExperience(data = { company: '', role: '', desc: '' }) {
+            const id = exp-${experienceCount++};
+            
+            // 1. Add Input Form
+            const inputHTML = `
+                <div class="p-3 border border-gray-200 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700/50 relative group" id="form-${id}">
+                    <button onclick="removeSection('exp', '${id}')" class="absolute top-2 right-2 text-red-500 hover:text-red-700 opacity-0 group-hover:opacity-100 transition"><i class="fa-solid fa-trash"></i></button>
+                    <div class="grid grid-cols-2 gap-3 mb-2">
+                        <div>
+                            <label class="block text-[10px] font-medium text-gray-500 dark:text-gray-400">Nama Perusahaan</label>
+                            <input type="text" value="${data.company}" class="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-xs focus:ring-1 focus:ring-red-800 outline-none dark:text-white" onkeyup="updateDynamic('cv-${id}-company', this.value)" placeholder="Mis: PT ABC">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-medium text-gray-500 dark:text-gray-400">Bagian / Divisi</label>
+                            <input type="text" value="${data.role}" class="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-xs focus:ring-1 focus:ring-red-800 outline-none dark:text-white" onkeyup="updateDynamic('cv-${id}-role', this.value)" placeholder="Mis: Security">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-medium text-gray-500 dark:text-gray-400">Deskripsi Pekerjaan</label>
+                        <textarea rows="3" class="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-xs focus:ring-1 focus:ring-red-800 outline-none dark:text-white resize-none" onkeyup="updateDynamic('cv-${id}-desc', this.value)">${data.desc}</textarea>
+                    </div>
+                </div>
+            `;
+            document.getElementById('experience-inputs').insertAdjacentHTML('beforeend', inputHTML);
+
+            // 2. Add to CV Preview
+            const cvHTML = `
+                <div id="cv-${id}">
+                    <h4 class="font-bold text-[14px] uppercase" id="cv-${id}-company">${data.company || 'Nama Perusahaan'}</h4>
+                    <h5 class="text-[13px] font-semibold text-gray-800 mb-1" id="cv-${id}-role">${data.role || 'Divisi / Posisi'}</h5>
+                    <p class="text-[13px] text-justify leading-[1.6] text-gray-700 font-medium" id="cv-${id}-desc">${data.desc || 'Deskripsi Pekerjaan...'}</p>
+                </div>
+            `;
+            document.getElementById('cv-experience-list').insertAdjacentHTML('beforeend', cvHTML);
+        }
+
+        // --- Dynamic Lists (Certificate) ---
+        function addCertificate(data = { name: '', issuer: '', period: '' }) {
+            const id = cert-${certificateCount++};
+            
+            // 1. Add Input Form
+            const inputHTML = `
+                <div class="p-3 border border-gray-200 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700/50 relative group" id="form-${id}">
+                    <button onclick="removeSection('cert', '${id}')" class="absolute top-2 right-2 text-red-500 hover:text-red-700 opacity-0 group-hover:opacity-100 transition"><i class="fa-solid fa-trash"></i></button>
+                    <div class="mb-2">
+                        <label class="block text-[10px] font-medium text-gray-500 dark:text-gray-400">Nama Sertifikat</label>
+                        <input type="text" value="${data.name}" class="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-xs focus:ring-1 focus:ring-red-800 outline-none dark:text-white" onkeyup="updateDynamic('cv-${id}-name', this.value)">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-medium text-gray-500 dark:text-gray-400">Penerbit</label>
+                            <input type="text" value="${data.issuer}" class="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-xs focus:ring-1 focus:ring-red-800 outline-none dark:text-white" onkeyup="updateDynamic('cv-${id}-issuer', this.value)">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-medium text-gray-500 dark:text-gray-400">Tahun</label>
+                            <input type="text" value="${data.period}" class="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-xs focus:ring-1 focus:ring-red-800 outline-none dark:text-white" onkeyup="updateDynamic('cv-${id}-period', this.value)">
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('certificate-inputs').insertAdjacentHTML('beforeend', inputHTML);
+
+            // 2. Add to CV Preview
+            const cvHTML = `
+                <div class="flex justify-between items-start mb-1" id="cv-${id}">
+                    <div class="w-[85%] pr-4">
+                        <div class="font-bold text-[13px] leading-tight" id="cv-${id}-name">"${data.name || 'Nama Sertifikat'}"</div>
+                        <div class="text-[12px] text-gray-700 font-semibold" id="cv-${id}-issuer">${data.issuer ? '"' + data.issuer + '"' : ''}</div>
+                    </div>
+                    <div class="w-[15%] text-right text-gray-700 font-semibold text-[13px]" id="cv-${id}-period">"${data.period || 'Tahun'}"</div>
+                </div>
+            `;
+            document.getElementById('cv-certificate-list').insertAdjacentHTML('beforeend', cvHTML);
+        }
+
+        // Helper for dynamic update
+        function updateDynamic(elementId, value) {
+            const el = document.getElementById(elementId);
+            if (el) {
+                // formatting quote specifically for certificate issuer
+                if(elementId.includes('-issuer') && value.trim() !== '') {
+                    el.innerText = '"' + value + '"';
+                } else if(elementId.includes('-name') || (elementId.includes('-period') && elementId.includes('cert-'))) {
+                    el.innerText = '"' + value + '"';
+                } else {
+                    el.innerText = value || '';
+                }
+            }
+        }
+
+        // Helper to remove section
+        function removeSection(type, id) {
+            document.getElementById(form-${id}).remove();
+            document.getElementById(cv-${id}).remove();
+        }
+
+        // --- Theme Toggle ---
+        const themeToggle = document.getElementById('themeToggle');
+        const themeIcon = document.getElementById('themeIcon');
+        
+        themeToggle.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+            if(document.documentElement.classList.contains('dark')) {
+                themeIcon.classList.replace('fa-moon', 'fa-sun');
+            } else {
+                themeIcon.classList.replace('fa-sun', 'fa-moon');
+            }
+        });
+
+        // --- Color Picker ---
+        document.getElementById('accentColor').addEventListener('input', (e) => {
+            document.documentElement.style.setProperty('--cv-accent', e.target.value);
+        });
+
+        // --- Photo Upload Logic ---
+        const dropZone = document.getElementById('dropZone');
+        const photoInput = document.getElementById('photoInput');
+        const cvPhoto = document.getElementById('cv-photo');
+
+        dropZone.addEventListener('click', () => photoInput.click());
+
+        photoInput.addEventListener('change', function() {
+            if (this.files && this.files[0]) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    cvPhoto.src = e.target.result;
+                }
+                reader.readAsDataURL(this.files[0]);
+            }
+        });
+
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) { e.preventDefault(); e.stopPropagation(); }
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, () => dropZone.classList.add('dragover'), false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, () => dropZone.classList.remove('dragover'), false);
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files && files[0] && files[0].type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = (e) => { cvPhoto.src = e.target.result; }
+                reader.readAsDataURL(files[0]);
+            }
+        }, false);
+
+        // --- Responsive CV Scaling ---
+        function scaleCVPreview() {
+            const container = document.getElementById('preview-container');
+            const wrapper = document.getElementById('cv-wrapper');
+            const documentEl = document.getElementById('cv-document');
+            
+            const availableWidth = container.clientWidth - 40; 
+            const cvWidth = documentEl.offsetWidth;
+            
+            const scale = availableWidth < cvWidth ? availableWidth / cvWidth : 1;
+            
+            wrapper.style.transform = scale(${scale});
+            wrapper.style.marginBottom = -${documentEl.offsetHeight * (1 - scale)}px;
+        }
+
+        // --- PDF Generation ---
+        function downloadPDF() {
+            const element = document.getElementById('cv-document');
+            const name = document.getElementById('inp-name').value || 'CV';
+            const filename = CV_${name.replace(/\s+/g, '_')}.pdf;
+
+            const opt = {
+                margin:       0,
+                filename:     filename,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true, logging: false },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            html2pdf().set(opt).from(element).save();
+        }
+
+        // Run initialization
+        document.addEventListener('DOMContentLoaded', init);
+
+    </script>
+</body>
+</html>
